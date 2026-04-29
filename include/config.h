@@ -24,7 +24,7 @@
 // When DEBUG_MODE = 1:
 //   - ROS is DISABLED, debug prints are enabled
 //   - Serial is used for debug output (open Serial Monitor at 115200 baud)
-#define DEBUG_MODE          1
+#define DEBUG_MODE          0
 
 #if DEBUG_MODE
     #define DEBUG_PRINT(x)      Serial.print(x)
@@ -141,7 +141,7 @@
 // ============================================================================
 #define BATTERY_LOW_VOLTAGE         44.0f   // V (for 13S pack)
 #define BATTERY_HIGH_VOLTAGE        54.6f   // V
-#define BATTERY_LOW_PERCENTAGE      20.0f   // %
+#define BATTERY_LOW_PERCENTAGE      30.0f   // %
 #define BATTERY_HIGH_TEMP           60.0f   // °C
 #define BATTERY_LOW_TEMP            -10.0f  // °C
 

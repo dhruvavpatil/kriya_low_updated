@@ -101,10 +101,10 @@ private:
     bool verifyLoadTransfer(uint8_t batteryNum, float minCurrent);
     bool verifyIsolation(uint8_t batteryNum, float maxCurrent);
     void updateBatteryState(uint8_t batteryNum);
+    void shutdownActiveBatteryLow();
 };
 
 // Global battery manager instance (defined in main.cpp)
 extern BatteryManager batteryManager;
 
 #endif // BATTERY_MANAGER_H
-

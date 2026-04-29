@@ -279,9 +279,9 @@ void LEDController::patternBatteryStatus() {
 }
 
 void LEDController::patternWarningFlash() {
-    // Fast yellow/orange flash
+    // Fast flash using the currently selected color
     if ((patternStep % 2) == 0) {
-        fill(LED_YELLOW);
+        fill(currentColor);
     } else {
         clear();
     }

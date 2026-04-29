@@ -354,12 +354,15 @@ void DisplayManager::drawBatteryCard(uint16_t x, uint16_t y, uint8_t batNum,
     // Clear card area
     tft.fillRect(x, y, w, h, BG_COLOR);
     
-    // Card border - subtle or highlighted if active
-    uint16_t borderColor = isActive ? ACCENT_CYAN : BORDER_LIGHT;
+    bool isLow = data.dataValid && soc <= BATTERY_LOW_PERCENTAGE;
+    bool isUnavailable = !data.dataValid;
+
+    // Card border - red for low/unavailable, otherwise highlighted if active
+    uint16_t borderColor = (isLow || isUnavailable) ? ACCENT_RED : (isActive ? ACCENT_CYAN : BORDER_LIGHT);
     tft.drawRoundRect(x, y, w, h, 6, borderColor);
     
     // Battery number header
-    tft.setTextColor(isActive ? ACCENT_CYAN : TEXT_MUTED);
+    tft.setTextColor((isLow || isUnavailable) ? ACCENT_RED : (isActive ? ACCENT_CYAN : TEXT_MUTED));
     tft.setTextSize(1);
     char header[16];
     sprintf(header, "BATTERY %d", batNum);
@@ -390,7 +393,7 @@ void DisplayManager::drawBatteryCard(uint16_t x, uint16_t y, uint8_t batNum,
     // Fill based on SOC
     uint16_t fillColor;
     if (soc > 50) fillColor = ACCENT_GREEN;
-    else if (soc > 20) fillColor = ACCENT_ORANGE;
+    else if (soc > BATTERY_LOW_PERCENTAGE) fillColor = ACCENT_ORANGE;
     else fillColor = ACCENT_RED;
 
     // Calculate fill height
@@ -572,7 +575,7 @@ void DisplayManager::printCentered(const char* text, uint16_t y, uint16_t color)
 
 uint16_t DisplayManager::getColorForSOC(float soc) {
     if (soc > 50) return ACCENT_GREEN;
-    else if (soc > 20) return ACCENT_ORANGE;
+    else if (soc > BATTERY_LOW_PERCENTAGE) return ACCENT_ORANGE;
     else return ACCENT_RED;
 }
 

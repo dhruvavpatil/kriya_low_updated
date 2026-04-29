@@ -76,6 +76,7 @@ void setupPins();
 void setupPeripherals();
 void handleEmergencyTransitions();
 void handleButtons();
+void updateRobotIndicators();
 void readBMSDirect(HardwareSerial& serial, BMSManager& bms);
 void disableChargingMosfets();
 
@@ -116,7 +117,8 @@ void setup() {
         // Emergency active at startup - stay disabled
         DEBUG_PRINTLN("[SETUP] Emergency active - staying disabled");
         powerManager.emergencyStop();
-        ledController.setPattern(LED_ERROR_PULSE);
+        ledController.setPattern(LED_SOLID);
+        ledController.setColor(LED_RED);
         display.drawAlertScreen("E-STOP ACTIVE", COLOR_RED);
     } else {
         // Normal startup - begin pre-charge sequence
@@ -295,6 +297,7 @@ void loop() {
         } else if (powerManager.isPrecharging()) {
             ledController.update();
         } else if (powerManager.isReady()) {
+            updateRobotIndicators();
             ledController.update();
         }
     }
@@ -384,7 +387,8 @@ void handleEmergencyTransitions() {
     if (currentEmergency && !previousEmergencyState) {
         // Emergency just activated
         powerManager.emergencyStop();
-        ledController.setPattern(LED_ERROR_PULSE);
+        ledController.setPattern(LED_SOLID);
+        ledController.setColor(LED_RED);
         buzzerController.playEStopSound();
     }
     
@@ -401,6 +405,37 @@ void handleEmergencyTransitions() {
     
     // Update state for next iteration
     previousEmergencyState = currentEmergency;
+}
+
+void updateRobotIndicators() {
+    if (rosInterface.isObstacleDetected()) {
+        ledController.setColor(LED_RED);
+        ledController.setPattern(LED_WARNING_FLASH);
+
+        if (buzzerController.getCurrentPattern() != BUZZER_WARNING) {
+            buzzerController.playWarningSound();
+        }
+        return;
+    }
+
+    if (buzzerController.getCurrentPattern() == BUZZER_WARNING) {
+        buzzerController.stop();
+    }
+
+    if (rosInterface.isNavigating()) {
+        ledController.setColor(LED_GREEN);
+        ledController.setPattern(LED_WARNING_FLASH);
+        return;
+    }
+
+    if (rosInterface.isIdle()) {
+        ledController.setColor(LED_GREEN);
+        ledController.setPattern(LED_SOLID);
+        return;
+    }
+
+    ledController.setColor(LED_GREEN);
+    ledController.setPattern(LED_SOLID);
 }
 
 // ============================================================================

@@ -208,7 +208,7 @@ bool BatteryManager::isBatteryHealthy(uint8_t batteryNum) {
 
 void BatteryManager::checkSwitchConditions() {
     // Don't check if already switching or in error state
-    if (switchInProgress || systemState == SYSTEM_EMERGENCY_STOP) {
+    if (switchInProgress || systemState == SYSTEM_EMERGENCY_STOP || systemState == SYSTEM_ERROR) {
         return;
     }
     
@@ -237,9 +237,19 @@ void BatteryManager::checkSwitchConditions() {
         return;
     }
     
-    // Check if active battery needs switching
+    BMSManager* activeBMS = (activeBattery == 1) ? &bms1 : &bms2;
+    BMSData activeData = activeBMS->getData();
+
+    if (!activeData.dataValid || activeData.socPercent > BATTERY_LOW_PERCENTAGE) {
+        return;
+    }
+
+    // Active battery is at the low threshold. Switch if the standby slot is usable;
+    // otherwise turn the active output off to protect the pack.
     if (isReadyToSwitch()) {
         executeBatterySwitch();
+    } else {
+        shutdownActiveBatteryLow();
     }
 }
 
@@ -249,13 +259,13 @@ bool BatteryManager::isReadyToSwitch() {
     
     BMSData activeData = activeBMS->getData();
     BMSData standbyData = standbyBMS->getData();
-    
-    // Check if active battery is low (≤20% SOC)
-    if (activeData.socPercent > 20) {
+    // Check if active battery is low enough to switch
+    if (activeData.socPercent > BATTERY_LOW_PERCENTAGE) {
         return false;
     }
-    
-    Serial.println("Active battery SOC ≤ 20%, checking standby battery...");
+    Serial.print("Active battery SOC <= ");
+    Serial.print(BATTERY_LOW_PERCENTAGE, 0);
+    Serial.println("%, checking standby battery...");
     
     // Verify standby battery is ready
     if (!isBatteryConnected(getStandbyBattery())) {
@@ -275,7 +285,7 @@ bool BatteryManager::isReadyToSwitch() {
         return false;
     }
     
-    if (standbyData.socPercent < 30) {
+    if (standbyData.socPercent < BATTERY_LOW_PERCENTAGE) {
         Serial.print("  Standby SOC too low: ");
         Serial.print(standbyData.socPercent);
         Serial.println("%");
@@ -291,6 +301,39 @@ bool BatteryManager::isReadyToSwitch() {
     
     Serial.println("  Standby battery ready for switch");
     return true;
+}
+
+void BatteryManager::shutdownActiveBatteryLow() {
+    BMSManager* activeBMS = (activeBattery == 1) ? &bms1 : &bms2;
+    BMSData activeData = activeBMS->getData();
+
+    if (!activeData.dataValid || activeData.socPercent > BATTERY_LOW_PERCENTAGE) {
+        return;
+    }
+
+    Serial.print("CRITICAL: Battery ");
+    Serial.print(activeBattery);
+    Serial.print(" reached ");
+    Serial.print(activeData.socPercent);
+    Serial.println("% and no standby battery is available. Turning output off.");
+
+    activeBMS->disableDischargeMosfet();
+
+    if (activeBattery == 1) {
+        battery1State = BATTERY_STANDBY;
+    } else {
+        battery2State = BATTERY_STANDBY;
+    }
+
+    char message[40];
+    sprintf(message, "BAT%d LOW - OUTPUT OFF", activeBattery);
+    display.drawAlertScreen(message, COLOR_RED);
+
+    ledController.setPattern(LED_SOLID);
+    ledController.setColor(LED_RED);
+    buzzerController.playPattern(BUZZER_CONTINUOUS_HIGH);
+
+    systemState = SYSTEM_ERROR;
 }
 
 bool BatteryManager::executeBatterySwitch() {
@@ -637,4 +680,3 @@ const char* BatteryManager::getSystemStateString() {
         default:                        return "UNKNOWN";
     }
 }
-
